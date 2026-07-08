@@ -1,0 +1,429 @@
+﻿<UserControl x:Class="FAFramework.VT3500.GUI.ManualControl.DoorControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"              
+             xmlns:i="http://schemas.microsoft.com/expression/2010/interactivity"
+             xmlns:ei="http://schemas.microsoft.com/expression/2010/interactions"
+             mc:Ignorable="d" 
+             d:DesignHeight="768" d:DesignWidth="1024"
+             DataContext="{Binding RelativeSource={RelativeSource self}}"
+             xmlns:system="clr-namespace:System;assembly=mscorlib"
+             xmlns:equipment="clr-namespace:FAFramework.Equipment"
+             xmlns:utility="clr-namespace:FAFramework.Utility"
+             xmlns:converter="clr-namespace:FAFramework.Utility.Converter"
+             IsEnabled="True"
+             Style="{StaticResource ResourceKey=manualControl}">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source= "/FAFramework;component/ResourceDictionary/ManualControlResource.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <converter:MultiValueConverter x:Key="multiValueConverter" />
+            <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+            <converter:PermissionToVisibilityConverter x:Key="PermissionToVisibilityConverter"/>
+            <converter:PermissionToVisibilityConverter x:Key="permissionToVisibilityConverter" />
+            <Style TargetType="DockPanel">
+                <Style.Setters>
+                    <Setter Property="HorizontalAlignment" Value="Left" />
+                    <Setter Property="VerticalAlignment" Value="Top" />
+                </Style.Setters>
+            </Style>
+            <Style TargetType="Label" BasedOn="{StaticResource ResourceKey=OnOffSensorLabel3}">
+                <Style.Setters>
+                    <Setter Property="Width" Value="25" />
+                    <Setter Property="Height" Value="25" />
+                </Style.Setters>
+            </Style>
+            <Style TargetType="TextBlock">
+                <Style.Setters>
+                    <Setter Property="Margin" Value="4,0,4,0" />
+                </Style.Setters>
+            </Style>
+            <Style TargetType="ContentPresenter">
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="VerticalAlignment" Value="Stretch" />
+                <Setter Property="ContentTemplate">
+                    <Setter.Value>
+                        <DataTemplate>
+                            <Border Style="{StaticResource borderBaseStyle}" Margin="2" HorizontalAlignment="Stretch">
+                                <ContentControl Content="{Binding}" Tag="{Binding Path=Tag, RelativeSource={RelativeSource Mode=TemplatedParent}}" ContentTemplate="{StaticResource rightPositionOnOffSensorTemplate}" />
+                            </Border>
+                        </DataTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style TargetType="Border" x:Key="doorStatus">
+                <Setter Property="Padding" Value="10" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+                <Setter Property="VerticalAlignment" Value="Top" />
+                <Setter Property="BorderThickness" Value="3" />
+                <Setter Property="CornerRadius" Value="3" />
+                <Style.Triggers>
+                    <Trigger Property="Visibility" Value="Visible">
+                        <Setter Property="BorderBrush" Value="Red" />
+                        <Trigger.EnterActions>
+                            <BeginStoryboard>
+                                <Storyboard RepeatBehavior="Forever">
+                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" From="1.0" To="0.0" Duration="0:0:0.4" AutoReverse="True"/>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </Trigger.EnterActions>
+                        <Trigger.ExitActions>
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0" />
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </Trigger.ExitActions>
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+            <!--<DataTemplate x:Key="ShapeFAreaCheck">
+                <Border Visibility="{Binding Path=TopSensorOfInsideStacker.IsOn, Converter={StaticResource ResourceKey=boolToVisibilityConverter}}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                    <TextBlock Text="{DynamicResource ShapeFAreaCheck}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Foreground="Teal" FontSize="16" />
+                </Border>
+            </DataTemplate>-->
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <DockPanel>
+        <Grid>
+            <Image Source="/FAFramework;component/Images/Door_1.png" Margin="63,0,-63.333,0" />
+            <Canvas>
+                <Canvas>
+                    <Label  DockPanel.Dock="Left" IsEnabled="{Binding Path=SubUnit.ShapeFLeftDoorCloseCheck.Closed}" Height="72" Width="49" Canvas.Left="208" Canvas.Top="135" RenderTransformOrigin="0.5,0.5" >
+                        <Label.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="0.987" ScaleY="1.113"/>
+                                <SkewTransform AngleX="7.335" AngleY="35.069"/>
+                                <RotateTransform Angle="0.037"/>
+                                <TranslateTransform X="3.52" Y="20.593"/>
+                            </TransformGroup>
+                        </Label.RenderTransform>
+                    </Label>
+                </Canvas>
+                <Canvas>
+                    <Label  DockPanel.Dock="Left" IsEnabled="{Binding Path=SubUnit.ShapeFRightDoorCloseCheck.Closed}" Height="72" Width="49" Canvas.Left="267" Canvas.Top="180" RenderTransformOrigin="0.5,0.5" >
+                        <Label.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="0.987" ScaleY="1.109"/>
+                                <SkewTransform AngleX="7.048" AngleY="35.069"/>
+                                <RotateTransform Angle="0.037"/>
+                                <TranslateTransform X="3.296" Y="20.436"/>
+                            </TransformGroup>
+                        </Label.RenderTransform>
+                    </Label>
+                </Canvas>
+                <Canvas>
+                    <Label  DockPanel.Dock="Left" IsEnabled="{Binding Path=SubUnit.ShapeRRightDoorCloseCheck.Closed}" Height="72" Width="49" Canvas.Left="289" Canvas.Top="90" RenderTransformOrigin="0.5,0.5" >
+                        <Label.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="0.987" ScaleY="1.096"/>
+                                <SkewTransform AngleX="6.196" AngleY="35.069"/>
+                                <RotateTransform Angle="0.037"/>
+                                <TranslateTransform X="2.645" Y="19.978"/>
+                            </TransformGroup>
+                        </Label.RenderTransform>
+                    </Label>
+                </Canvas>
+                <Canvas>
+                    <Label  DockPanel.Dock="Left" IsEnabled="{Binding Path=SubUnit.ShapeRLeftDoorCloseCheck.Closed}" Height="72" Width="53" Canvas.Left="346" Canvas.Top="131" RenderTransformOrigin="0.5,0.5" >
+                        <Label.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="0.987" ScaleY="1.088"/>
+                                <SkewTransform AngleX="5.616" AngleY="35.069"/>
+                                <RotateTransform Angle="0.037"/>
+                                <TranslateTransform X="2.259" Y="19.707"/>
+                            </TransformGroup>
+                        </Label.RenderTransform>
+                    </Label>
+                </Canvas>
+                <Canvas>
+                    <Label  DockPanel.Dock="Left" IsEnabled="{Binding Path=SubUnit.FeedingFLeftDoorCloseCheck.Closed}" Height="72" Width="34" Canvas.Left="336" Canvas.Top="225" RenderTransformOrigin="0.5,0.5" >
+                        <Label.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="0.993" ScaleY="1.075"/>
+                                <SkewTransform AngleX="4.724" AngleY="37.453"/>
+                                <RotateTransform Angle="0.037"/>
+                                <TranslateTransform X="1.696" Y="20.868"/>
+                            </TransformGroup>
+                        </Label.RenderTransform>
+                    </Label>
+                </Canvas>
+                <Canvas>
+                    <Label  DockPanel.Dock="Left" IsEnabled="{Binding Path=SubUnit.FeedingFRightDoorCloseCheck.Closed}" Height="72" Width="35" Canvas.Left="378" Canvas.Top="256" RenderTransformOrigin="0.5,0.5" >
+                        <Label.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="0.993" ScaleY="1.075"/>
+                                <SkewTransform AngleX="4.724" AngleY="37.453"/>
+                                <RotateTransform Angle="0.037"/>
+                                <TranslateTransform X="1.696" Y="20.868"/>
+                            </TransformGroup>
+                        </Label.RenderTransform>
+                    </Label>
+                </Canvas>
+                <Canvas>
+                    <Label  DockPanel.Dock="Left" IsEnabled="{Binding Path=SubUnit.FeedingRRightDoorCloseCheck.Closed}" Height="74" Width="37" Canvas.Left="415" Canvas.Top="178" RenderTransformOrigin="0.5,0.5" >
+                        <Label.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="0.987" ScaleY="1.067"/>
+                                <SkewTransform AngleX="4.118" AngleY="35.069"/>
+                                <RotateTransform Angle="0.037"/>
+                                <TranslateTransform X="1.264" Y="19.007"/>
+                            </TransformGroup>
+                        </Label.RenderTransform>
+                    </Label>
+                </Canvas>
+                <Canvas>
+                    <Label  DockPanel.Dock="Left" IsEnabled="{Binding Path=SubUnit.FeedingRLeftDoorCloseCheck.Closed}" Height="74" Width="37" Canvas.Left="460" Canvas.Top="211" RenderTransformOrigin="0.5,0.5" >
+                        <Label.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="0.987" ScaleY="1.053"/>
+                                <SkewTransform AngleX="3.122" AngleY="35.069"/>
+                                <RotateTransform Angle="0.037"/>
+                                <TranslateTransform X="0.548" Y="18.504"/>
+                            </TransformGroup>
+                        </Label.RenderTransform>
+                    </Label>
+                </Canvas>
+                <Canvas>
+                    <Label  DockPanel.Dock="Left" IsEnabled="{Binding Path=SubUnit.PackingFLeftDoorCloseCheck.Closed}" Height="76" Width="68" Canvas.Left="435" Canvas.Top="312" RenderTransformOrigin="0.5,0.5" >
+                        <Label.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="0.993" ScaleY="1.036"/>
+                                <SkewTransform AngleX="2.088" AngleY="37.453"/>
+                                <RotateTransform Angle="0.037"/>
+                                <TranslateTransform X="-0.142" Y="19.459"/>
+                            </TransformGroup>
+                        </Label.RenderTransform>
+                    </Label>
+                </Canvas>
+                <Canvas>
+                    <Label  DockPanel.Dock="Left" IsEnabled="{Binding Path=SubUnit.PackingFRightDoorCloseCheck.Closed}" Height="77" Width="74" Canvas.Left="513" Canvas.Top="376" RenderTransformOrigin="0.5,0.5" >
+                        <Label.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="0.993" ScaleY="1.014"/>
+                                <SkewTransform AngleX="0.53" AngleY="37.706"/>
+                                <RotateTransform Angle="0.037"/>
+                                <TranslateTransform X="-1.168" Y="18.122"/>
+                            </TransformGroup>
+                        </Label.RenderTransform>
+                    </Label>
+                </Canvas>
+                <Canvas>
+                    <Label  DockPanel.Dock="Left" IsEnabled="{Binding Path=SubUnit.PackingRRightDoorCloseCheck.Closed}" Height="79" Width="73" Canvas.Left="516" Canvas.Top="261" RenderTransformOrigin="0.5,0.5" >
+                        <Label.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="0.987" ScaleY="0.993"/>
+                                <SkewTransform AngleX="-1.644" AngleY="35.069"/>
+                                <RotateTransform Angle="0.037"/>
+                                <TranslateTransform X="-2.688" Y="16.228"/>
+                            </TransformGroup>
+                        </Label.RenderTransform>
+                    </Label>
+                </Canvas>
+                <Canvas>
+                    <Label  DockPanel.Dock="Left" IsEnabled="{Binding Path=SubUnit.PackingRLeftDoorCloseCheck.Closed}" Height="79" Width="76" Canvas.Left="596" Canvas.Top="321" RenderTransformOrigin="0.5,0.5" >
+                        <Label.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="0.987" ScaleY="0.982"/>
+                                <SkewTransform AngleX="-2.599" AngleY="35.069"/>
+                                <RotateTransform Angle="0.037"/>
+                                <TranslateTransform X="-3.276" Y="15.817"/>
+                            </TransformGroup>
+                        </Label.RenderTransform>
+                    </Label>
+                </Canvas>
+                <Canvas>
+                    <Label  DockPanel.Dock="Left" IsEnabled="{Binding Path=SubUnit.SealingFLeftDoorCloseCheck.Closed}" Height="81" Width="68" Canvas.Left="609" Canvas.Top="445" RenderTransformOrigin="0.5,0.5" >
+                        <Label.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="0.993" ScaleY="0.974"/>
+                                <SkewTransform AngleX="-2.518" AngleY="37.453"/>
+                                <RotateTransform Angle="0.037"/>
+                                <TranslateTransform X="-3.405" Y="16.956"/>
+                            </TransformGroup>
+                        </Label.RenderTransform>
+                    </Label>
+                </Canvas>
+                <Canvas>
+                    <Label  DockPanel.Dock="Left" IsEnabled="{Binding Path=SubUnit.SealingFRightDoorCloseCheck.Closed}" Height="85" Width="74" Canvas.Left="686" Canvas.Top="507" RenderTransformOrigin="0.5,0.5" >
+                        <Label.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="0.993" ScaleY="0.964"/>
+                                <SkewTransform AngleX="-3.289" AngleY="37.706"/>
+                                <RotateTransform Angle="0.037"/>
+                                <TranslateTransform X="-3.746" Y="16.126"/>
+                            </TransformGroup>
+                        </Label.RenderTransform>
+                    </Label>
+                </Canvas>
+                <Canvas>
+                    <Label  DockPanel.Dock="Left" IsEnabled="{Binding Path=SubUnit.SealingRRightDoorCloseCheck.Closed}" Height="85" Width="78" Canvas.Left="692" Canvas.Top="391" RenderTransformOrigin="0.5,0.5" >
+                        <Label.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="0.987" ScaleY="0.955"/>
+                                <SkewTransform AngleX="-4.93" AngleY="35.069"/>
+                                <RotateTransform Angle="0.037"/>
+                                <TranslateTransform X="-12.676" Y="9.208"/>
+                            </TransformGroup>
+                        </Label.RenderTransform>
+                    </Label>
+                </Canvas>
+                <Canvas>
+                    <Label  DockPanel.Dock="Left" IsEnabled="{Binding Path=SubUnit.SealingRLeftDoorCloseCheck.Closed}" Height="85" Width="76" Canvas.Left="771" Canvas.Top="445" RenderTransformOrigin="0.5,0.5" >
+                        <Label.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="0.987" ScaleY="0.94"/>
+                                <SkewTransform AngleX="-6.298" AngleY="35.069"/>
+                                <RotateTransform Angle="0.037"/>
+                                <TranslateTransform X="-5.852" Y="14.006"/>
+                            </TransformGroup>
+                        </Label.RenderTransform>
+                    </Label>
+                </Canvas>
+
+                <Border Visibility="{Binding SubUnit.ShapeFAreaCheck.IsOff,  Converter={StaticResource boolToVisibilityConverter}}" Style="{StaticResource doorStatus}" Canvas.Left="224" Canvas.Top="198" Width="51" Height="157" Background="Red" RenderTransformOrigin="0.5,0.5" >
+                    <Border.RenderTransform>
+                        <TransformGroup>
+                            <ScaleTransform/>
+                            <SkewTransform AngleY="-41.348"/>
+                            <RotateTransform Angle="-53.209"/>
+                            <TranslateTransform X="17.512" Y="12.576"/>
+                        </TransformGroup>
+                    </Border.RenderTransform>
+                    <TextBlock Text="감지!" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Foreground="Gold" FontSize="50" Margin="-53,35,-52,34" Width="118" RenderTransformOrigin="0.5,0.5" Height="62" >
+                        <TextBlock.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="1.004" ScaleY="0.997"/>
+                                <SkewTransform AngleX="-0.379" AngleY="-1.369"/>
+                                <RotateTransform Angle="91.728"/>
+                                <TranslateTransform X="1.578" Y="2.867"/>
+                            </TransformGroup>
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
+                </Border>
+                <Border Visibility="{Binding SubUnit.ShapeRAreaCheck.IsOff,  Converter={StaticResource boolToVisibilityConverter}}" Style="{StaticResource doorStatus}" Canvas.Left="297" Canvas.Top="3" Width="53" Height="142" Background="Red" RenderTransformOrigin="0.5,0.5" >
+                    <Border.RenderTransform>
+                        <TransformGroup>
+                            <ScaleTransform/>
+                            <SkewTransform AngleY="-41.348"/>
+                            <RotateTransform Angle="-54.705"/>
+                            <TranslateTransform X="17.512" Y="12.576"/>
+                        </TransformGroup>
+                    </Border.RenderTransform>
+                    <TextBlock Text="감지!" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Foreground="Gold" FontSize="50" Margin="-53,35,-52,34" Width="118" RenderTransformOrigin="0.5,0.5" Height="62" >
+                        <TextBlock.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="1.004" ScaleY="0.997"/>
+                                <SkewTransform AngleX="-0.379" AngleY="-1.369"/>
+                                <RotateTransform Angle="91.728"/>
+                                <TranslateTransform X="1.578" Y="2.867"/>
+                            </TransformGroup>
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
+                </Border>
+
+                <Border Visibility="{Binding SubUnit.PackingFAreaCheck.IsOff,  Converter={StaticResource boolToVisibilityConverter}}" Style="{StaticResource doorStatus}" Canvas.Left="465" Canvas.Top="373" Width="55" Height="192" Background="Red" RenderTransformOrigin="0.5,0.5" >
+                    <Border.RenderTransform>
+                        <TransformGroup>
+                            <ScaleTransform/>
+                            <SkewTransform AngleY="-41.348"/>
+                            <RotateTransform Angle="-51.265"/>
+                            <TranslateTransform X="17.512" Y="12.576"/>
+                        </TransformGroup>
+                    </Border.RenderTransform>
+                    <TextBlock Text="감지!" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Foreground="Gold" FontSize="50" Margin="-53,35,-52,34" Width="118" RenderTransformOrigin="0.5,0.5" Height="62" >
+                        <TextBlock.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="1.004" ScaleY="0.997"/>
+                                <SkewTransform AngleX="-0.379" AngleY="-1.369"/>
+                                <RotateTransform Angle="91.728"/>
+                                <TranslateTransform X="1.578" Y="2.867"/>
+                            </TransformGroup>
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
+                </Border>
+
+                <Border Visibility="{Binding SubUnit.PackingRAreaCheck.IsOff,  Converter={StaticResource boolToVisibilityConverter}}" Style="{StaticResource doorStatus}" Canvas.Left="548" Canvas.Top="164" Width="52" Height="188" Background="Red" RenderTransformOrigin="0.5,0.5" >
+                    <Border.RenderTransform>
+                        <TransformGroup>
+                            <ScaleTransform/>
+                            <SkewTransform AngleY="-41.348"/>
+                            <RotateTransform Angle="-54.187"/>
+                            <TranslateTransform X="17.512" Y="12.576"/>
+                        </TransformGroup>
+                    </Border.RenderTransform>
+                    <TextBlock Text="감지!" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Foreground="Gold" FontSize="50" Margin="-53,35,-52,34" Width="118" RenderTransformOrigin="0.5,0.5" Height="62" >
+                        <TextBlock.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="1.004" ScaleY="0.997"/>
+                                <SkewTransform AngleX="-0.379" AngleY="-1.369"/>
+                                <RotateTransform Angle="91.728"/>
+                                <TranslateTransform X="1.578" Y="2.867"/>
+                            </TransformGroup>
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
+                </Border>
+                <Border Visibility="{Binding SubUnit.SealingFAreaCheck.IsOff,  Converter={StaticResource boolToVisibilityConverter}}" Style="{StaticResource doorStatus}" Canvas.Left="631" Canvas.Top="508" Width="55" Height="192" Background="Red" RenderTransformOrigin="0.5,0.5" >
+                    <Border.RenderTransform>
+                        <TransformGroup>
+                            <ScaleTransform/>
+                            <SkewTransform AngleY="-41.348"/>
+                            <RotateTransform Angle="-51.265"/>
+                            <TranslateTransform X="17.512" Y="12.576"/>
+                        </TransformGroup>
+                    </Border.RenderTransform>
+                    <TextBlock Text="감지!" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Foreground="Gold" FontSize="50" Margin="-53,35,-52,34" Width="118" RenderTransformOrigin="0.5,0.5" Height="62" >
+                        <TextBlock.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="1.004" ScaleY="0.997"/>
+                                <SkewTransform AngleX="-0.379" AngleY="-1.369"/>
+                                <RotateTransform Angle="91.728"/>
+                                <TranslateTransform X="1.578" Y="2.867"/>
+                            </TransformGroup>
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
+                </Border>
+                <Border Visibility="{Binding SubUnit.SealingRAreaCheck.IsOff,  Converter={StaticResource boolToVisibilityConverter}}" Style="{StaticResource doorStatus}" Canvas.Left="723" Canvas.Top="287" Width="52" Height="188" Background="Red" RenderTransformOrigin="0.5,0.5" >
+                    <Border.RenderTransform>
+                        <TransformGroup>
+                            <ScaleTransform/>
+                            <SkewTransform AngleY="-41.348"/>
+                            <RotateTransform Angle="-54.187"/>
+                            <TranslateTransform X="17.512" Y="12.576"/>
+                        </TransformGroup>
+                    </Border.RenderTransform>
+                    <TextBlock Text="감지!" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Foreground="Gold" FontSize="50" Margin="-53,35,-52,34" Width="118" RenderTransformOrigin="0.5,0.5" Height="62" >
+                        <TextBlock.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="1.004" ScaleY="0.997"/>
+                                <SkewTransform AngleX="-0.379" AngleY="-1.369"/>
+                                <RotateTransform Angle="91.728"/>
+                                <TranslateTransform X="1.578" Y="2.867"/>
+                            </TransformGroup>
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
+                </Border>
+            </Canvas>
+            <Canvas Visibility="{Binding Source={x:Static equipment:MainEquipment.Instance}, Path=EquipmentManagerInstance.VT3500.CurrentUser.Permission, Converter={StaticResource permissionToVisibilityConverter}, ConverterParameter='MASTER'}">
+                <StackPanel Canvas.Left="100" Canvas.Top="496">
+                    <CheckBox Content="안전 센서 무시" HorizontalContentAlignment="Center" VerticalAlignment="Center" IsChecked="{Binding EquipmentInstance.ModuleOperation.IgnoreAreaSensor}" Width="Auto" Height="17"/>
+                    <CheckBox Content="도어 센서 무시" HorizontalContentAlignment="Center" VerticalAlignment="Center" IsChecked="{Binding EquipmentInstance.ModuleOperation.IgnoreDoorStatus}" Width="Auto" Height="Auto"/>
+                    <StackPanel.LayoutTransform>
+                        <ScaleTransform ScaleX="3" ScaleY="3" />
+                    </StackPanel.LayoutTransform>
+                </StackPanel>
+            </Canvas>
+            <Canvas Style="{StaticResource sensorsCanvas}">
+                <StackPanel>
+                    <ContentPresenter ToolTip="성형부 전체 문 상태" Content="{Binding SubUnit.ShapeDoorStateCloseCheck}" />
+                    <ContentPresenter ToolTip="피딩부 전체 문 상태" Content="{Binding SubUnit.FeedingDoorStateCloseCheck}" />
+                    <ContentPresenter ToolTip="패킹부 전체 문 상태" Content="{Binding SubUnit.PackingDoorStateCloseCheck}" />
+                    <ContentPresenter ToolTip="실링부 전체 문 상태" Content="{Binding SubUnit.SealingDoorStateCloseCheck}" />
+                </StackPanel>
+            </Canvas>
+        </Grid>
+    </DockPanel>
+</UserControl>

@@ -1,0 +1,85 @@
+﻿<UserControl x:Class="FAFramework.VT3500.GUI.ManualControl.FeedingControl"
+              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"              
+             xmlns:i="http://schemas.microsoft.com/expression/2010/interactivity"
+             xmlns:ei="http://schemas.microsoft.com/expression/2010/interactions"
+             mc:Ignorable="d" 
+             Height="768" Width="1024"
+             DataContext="{Binding RelativeSource={RelativeSource self}}">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source= "/FAFramework;component/ResourceDictionary/ManualControlResource.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style TargetType="ContentPresenter">
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="ContentTemplate">
+                    <Setter.Value>
+                        <DataTemplate>
+                            <Border Style="{StaticResource borderBaseStyle}" Margin="2" HorizontalAlignment="Stretch">
+                                <ContentControl Content="{Binding}" Tag="{Binding Path=Tag, RelativeSource={RelativeSource Mode=TemplatedParent}}" Height="20" ContentTemplate="{StaticResource rightPositionOnOffSensorTemplate}" />
+                            </Border>
+                        </DataTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <DockPanel>
+        <TextBlock Text="{Binding Subject}" FontSize="36" DockPanel.Dock="Top"/>
+        <Grid>
+            <Image Source="/FAFramework;component/Images/FeedingControl.png" />
+            <Canvas Name="buttonsCanvas" Style="{StaticResource actuatorSelectButtonCanvas}">
+                <Button Tag="SubUnit.TapeLoadGrip" Background="DarkBlue" Width="87" Height="81" Canvas.Left="266" Canvas.Top="247" d:DataContext="True" RenderTransformOrigin="0.5,0.5" >
+                    <Button.RenderTransform>
+                        <TransformGroup>
+                            <ScaleTransform ScaleY="0.493" ScaleX="1.012"/>
+                            <SkewTransform AngleY="-33.89" AngleX="56.166"/>
+                            <RotateTransform Angle="52.271"/>
+                            <TranslateTransform X="50.392" Y="-25.319"/>
+                        </TransformGroup>
+                    </Button.RenderTransform>
+                </Button>
+                <Button Tag="SubUnit.TapeHoldGrip" Background="DarkBlue" Width="72" Height="77" Canvas.Left="419" Canvas.Top="217" d:DataContext="True" RenderTransformOrigin="0.5,0.5" >
+                    <Button.RenderTransform>
+                        <TransformGroup>
+                            <ScaleTransform ScaleY="0.509" ScaleX="1.012"/>
+                            <SkewTransform AngleY="-33.89" AngleX="54.441"/>
+                            <RotateTransform Angle="52.692"/>
+                            <TranslateTransform X="51.435" Y="-24.973"/>
+                        </TransformGroup>
+                    </Button.RenderTransform>
+                </Button>
+                <Button Tag="SubUnit.TapeCoverServo" Background="DarkBlue" Width="141" Height="139" Canvas.Left="161" Canvas.Top="141" d:DataContext="True" RenderTransformOrigin="0.5,0.5" >
+                    <Button.RenderTransform>
+                        <TransformGroup>
+                        </TransformGroup>
+                    </Button.RenderTransform>
+                </Button>
+                <Button Tag="SubUnit.TapeLoadingServo" Background="DarkBlue" Width="35" Height="171" Canvas.Left="342" Canvas.Top="255" d:DataContext="True" RenderTransformOrigin="0.5,0.5" >
+                    <Button.RenderTransform>
+                        <TransformGroup>
+                            <ScaleTransform ScaleY="1.276"/>
+                            <SkewTransform AngleY="-37.938" AngleX="-15.629"/>
+                            <RotateTransform Angle="62.252"/>
+                            <TranslateTransform X="41.799" Y="-43"/>
+                        </TransformGroup>
+                    </Button.RenderTransform>
+                </Button>
+            </Canvas>
+            <Canvas Style="{StaticResource sensorsCanvas}">
+                <!--<StackPanel>
+                    <ContentPresenter Content="{Binding SubUnit.InSensor}" />
+                    <ContentPresenter Content="{Binding SubUnit.OutSensor}" />
+                </StackPanel>-->
+            </Canvas>
+            <Grid HorizontalAlignment="Right" Margin="0,0,-120,0">
+                <ContentControl Content="{Binding Path=Children, ElementName=buttonsCanvas}"
+                                ContentTemplate="{StaticResource actuatorOperateButtons}"
+                                Tag="{Binding ElementName=buttonsCanvas, Path=Tag}" />
+            </Grid>
+        </Grid>
+    </DockPanel>
+</UserControl>

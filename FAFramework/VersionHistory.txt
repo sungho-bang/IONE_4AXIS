@@ -1,0 +1,20 @@
+﻿2021.10.14 (4Press)
+- 아이원
+1) AlarmAchieveTheGoal -> Message, 및 Machine Stop 으로 변경
+2) OptionPress Alarm 추가
+
+2021.09.24 (4Press)
+- 아이원
+
+2021.08.28 (4Press)
+- 아이원
+
+2021.08.27 (4Press)
+- MachineState Stop -> Run시 TomsonPress 사용할 수 있게 변경
+- TomsonPress 최초 한번 OFF 시킬수 있게 
+
+2021.08.26 (4Press)
+- 아이원
+
+2021.07.21 (4Press)
+- 최종검수버젼
