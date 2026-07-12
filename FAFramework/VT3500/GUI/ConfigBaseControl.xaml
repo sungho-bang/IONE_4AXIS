@@ -182,6 +182,10 @@
                 <gui.standard:SystemSettingControl >
                 </gui.standard:SystemSettingControl>
             </TabItem>
+            <TabItem Header="Log">
+                <gui.standard:LogRetentionSettingControl x:Name="logRetentionSettingControl"
+                                                         ReadOnly="{Binding ReadOnly}" />
+            </TabItem>
             <TabItem Header="{DynamicResource ResourceKey=Config.SignalTowerHeader}">
                 <gui.standard:SignalTowerControl
                         StateConfig="{Binding Path=EquipmentManagerInstance.VT3500.ModuleStateSignal.EquipmentStateConfigs, Source={x:Static equipment:MainEquipment.Instance}}" />

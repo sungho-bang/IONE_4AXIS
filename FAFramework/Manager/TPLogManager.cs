@@ -24,7 +24,6 @@ namespace FAFramework.Manager
 
         public bool Run { get; set; }
 
-        private readonly int DEFAULT_AUTO_CLEAR_DATE = 30;
         private int _autoClearDate;
 
         private TPLogManager()
@@ -180,27 +179,7 @@ namespace FAFramework.Manager
 
         private int GetAutoClearDate()
         {
-            string path = Path.Combine(FAFramework.ConfigClasses.GlobalConst.CONFIG_PATH, "log_setting.cfg");
-            if (File.Exists(path))
-            {
-                try
-                {
-                    string text = File.ReadAllText(path);
-
-                    if (int.TryParse(text, out _autoClearDate) == false)
-                        _autoClearDate = DEFAULT_AUTO_CLEAR_DATE;
-
-                }
-                catch
-                {
-                    _autoClearDate = DEFAULT_AUTO_CLEAR_DATE;
-                }
-            }
-            else
-            {
-                _autoClearDate = DEFAULT_AUTO_CLEAR_DATE;
-            }
-
+            _autoClearDate = LogRetentionSettings.TPLogDays;
             return _autoClearDate;
         }
     }

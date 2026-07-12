@@ -87,6 +87,10 @@ namespace FAFramework.VT3500.GUI
                           if (!ok)
                              return;
 
+                         if (logRetentionSettingControl != null &&
+                             logRetentionSettingControl.SaveSettings() == false)
+                             return;
+
                           // ★ 2) 모든 값이 정상 반영되었으면 기존처럼 실제 저장 실행
                           EquipmentInstance.Save();
                      }

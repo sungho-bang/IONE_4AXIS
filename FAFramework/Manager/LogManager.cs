@@ -54,6 +54,80 @@ namespace FAFramework.Manager
         }
     }
 
+    public class IMarkLogInfo
+    {
+        public string ModuleName { get; set; }
+        public string ProductID { get; set; }
+        public string SequenceName { get; set; }
+        public string Step { get; set; }
+        public string UseFrontIMark { get; set; }
+        public string FrontIMarkArmed { get; set; }
+        public string SensorStatus { get; set; }
+        public string ServoRunFlag { get; set; }
+        public string ActualPos { get; set; }
+        public string FastTargetPos { get; set; }
+        public string SlowTargetPos { get; set; }
+        public string SensorOffset { get; set; }
+        public string OffsetTargetPos { get; set; }
+        public string TimeoutMs { get; set; }
+        public string ElapsedMs { get; set; }
+        public string Message { get; set; }
+
+        public string[] GetHeaders()
+        {
+            return new string[]
+            {
+                "Module",
+                "ProductID",
+                "Sequence",
+                "Step",
+                "UseFrontIMark",
+                "FrontIMarkArmed",
+                "SensorStatus",
+                "ServoRunFlag",
+                "ActualPos",
+                "FastTargetPos",
+                "SlowTargetPos",
+                "SensorOffset",
+                "OffsetTargetPos",
+                "TimeoutMs",
+                "ElapsedMs",
+                "Message"
+            };
+        }
+
+        public override string ToString()
+        {
+            return string.Join("\t", new string[]
+            {
+                Clean(ModuleName),
+                Clean(ProductID),
+                Clean(SequenceName),
+                Clean(Step),
+                Clean(UseFrontIMark),
+                Clean(FrontIMarkArmed),
+                Clean(SensorStatus),
+                Clean(ServoRunFlag),
+                Clean(ActualPos),
+                Clean(FastTargetPos),
+                Clean(SlowTargetPos),
+                Clean(SensorOffset),
+                Clean(OffsetTargetPos),
+                Clean(TimeoutMs),
+                Clean(ElapsedMs),
+                Clean(Message)
+            });
+        }
+
+        private string Clean(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+                return string.Empty;
+
+            return value.Replace("\t", " ").Replace("\r", " ").Replace("\n", " ");
+        }
+    }
+
     public class AlarmLogInfo
     {
         public FALibrary.Alarm.FAAlarmEventArgs Alarm { get; set; }
@@ -96,10 +170,208 @@ namespace FAFramework.Manager
         public object Log { get; set; }
     }
 
+    public static class LogRetentionSettings
+    {
+        public const int DEFAULT_RETENTION_DAYS = 7;
+        private const string CONFIG_FILE_NAME = "log_retention.xml";
+        private static readonly object syncRoot = new object();
+        private static DateTime _lastLoadTime = DateTime.MinValue;
+        private static Dictionary<string, int> _retentionDays = CreateDefaultMap();
+
+        public static string ConfigFilePath
+        {
+            get { return Path.Combine(FAFramework.ConfigClasses.GlobalConst.CONFIG_PATH, CONFIG_FILE_NAME); }
+        }
+
+        public static int DefaultDays { get { return GetDays("DefaultDays"); } }
+        public static int SystemLogDays { get { return GetDays("SystemLogDays"); } }
+        public static int TraceLogDays { get { return GetDays("TraceLogDays"); } }
+        public static int IMarkLogDays { get { return GetDays("IMarkLogDays"); } }
+        public static int AlarmLogDays { get { return GetDays("AlarmLogDays"); } }
+        public static int ECLogDays { get { return GetDays("ECLogDays"); } }
+        public static int ECParsingLogDays { get { return GetDays("ECParsingLogDays"); } }
+        public static int ProductLogDays { get { return GetDays("ProductLogDays"); } }
+        public static int SimaxLogDays { get { return GetDays("SimaxLogDays"); } }
+        public static int StateLogDays { get { return GetDays("StateLogDays"); } }
+        public static int DebugLogDays { get { return GetDays("DebugLogDays"); } }
+        public static int MTBILogDays { get { return GetDays("MTBILogDays"); } }
+        public static int TPLogDays { get { return GetDays("TPLogDays"); } }
+        public static int PackingLogDays { get { return GetDays("PackingLogDays"); } }
+        public static int ConfigBackupDays { get { return GetDays("ConfigBackupDays"); } }
+
+        public static int GetDays(string key)
+        {
+            EnsureLoaded();
+
+            int days;
+            if (_retentionDays.TryGetValue(key, out days) && days > 0)
+                return days;
+
+            if (_retentionDays.TryGetValue("DefaultDays", out days) && days > 0)
+                return days;
+
+            return DEFAULT_RETENTION_DAYS;
+        }
+
+        public static Dictionary<string, int> GetAllDays()
+        {
+            EnsureLoaded();
+
+            lock (syncRoot)
+            {
+                return new Dictionary<string, int>(_retentionDays, StringComparer.OrdinalIgnoreCase);
+            }
+        }
+
+        public static void SaveDays(IDictionary<string, int> retentionDays)
+        {
+            if (retentionDays == null)
+                return;
+
+            lock (syncRoot)
+            {
+                var map = CreateDefaultMap();
+
+                foreach (var item in retentionDays)
+                {
+                    if (map.ContainsKey(item.Key) && item.Value > 0)
+                        map[item.Key] = item.Value;
+                }
+
+                if (Directory.Exists(FAFramework.ConfigClasses.GlobalConst.CONFIG_PATH) == false)
+                    Directory.CreateDirectory(FAFramework.ConfigClasses.GlobalConst.CONFIG_PATH);
+
+                var root = new XElement("LogRetentionSettings",
+                    new XComment("Unit: days. Invalid or missing values fall back to DefaultDays."),
+                    map.Select(item => new XElement(item.Key, item.Value)));
+
+                root.Save(ConfigFilePath);
+                _retentionDays = map;
+                _lastLoadTime = DateTime.Now;
+            }
+        }
+
+        public static void DeleteOldFiles(string rootPath, int retentionDays, bool includeSubDirectories, bool useCreationTime = false)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(rootPath) || Directory.Exists(rootPath) == false)
+                    return;
+
+                if (retentionDays <= 0)
+                    retentionDays = DEFAULT_RETENTION_DAYS;
+
+                var now = DateTime.Now;
+                var option = includeSubDirectories ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly;
+
+                foreach (var file in Directory.GetFiles(rootPath, "*", option))
+                {
+                    try
+                    {
+                        var fileInfo = new FileInfo(file);
+                        var fileTime = useCreationTime ? fileInfo.CreationTime : fileInfo.LastWriteTime;
+                        if (now - fileTime > new TimeSpan(retentionDays, 0, 0, 0))
+                            fileInfo.Delete();
+                    }
+                    catch (Exception e)
+                    {
+                        Trace.WriteLine(DateTime.Now + "," + e.ToString());
+                    }
+                }
+
+                if (includeSubDirectories)
+                    DeleteEmptyDirectories(rootPath);
+            }
+            catch (Exception e)
+            {
+                Trace.WriteLine(DateTime.Now + "," + e.ToString());
+            }
+        }
+
+        private static void EnsureLoaded()
+        {
+            lock (syncRoot)
+            {
+                if (DateTime.Now - _lastLoadTime < new TimeSpan(0, 0, 10))
+                    return;
+
+                _retentionDays = Load();
+                _lastLoadTime = DateTime.Now;
+            }
+        }
+
+        private static Dictionary<string, int> Load()
+        {
+            var map = CreateDefaultMap();
+            var path = ConfigFilePath;
+
+            if (File.Exists(path) == false)
+                return map;
+
+            try
+            {
+                var root = XElement.Load(path);
+                foreach (var item in root.Elements())
+                {
+                    int days;
+                    if (int.TryParse(item.Value, out days) && days > 0)
+                        map[item.Name.LocalName] = days;
+                }
+            }
+            catch (Exception e)
+            {
+                Trace.WriteLine(DateTime.Now + "," + e.ToString());
+            }
+
+            return map;
+        }
+
+        private static Dictionary<string, int> CreateDefaultMap()
+        {
+            return new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+            {
+                { "DefaultDays", DEFAULT_RETENTION_DAYS },
+                { "SystemLogDays", DEFAULT_RETENTION_DAYS },
+                { "TraceLogDays", DEFAULT_RETENTION_DAYS },
+                { "IMarkLogDays", DEFAULT_RETENTION_DAYS },
+                { "AlarmLogDays", DEFAULT_RETENTION_DAYS },
+                { "ECLogDays", DEFAULT_RETENTION_DAYS },
+                { "ECParsingLogDays", DEFAULT_RETENTION_DAYS },
+                { "ProductLogDays", DEFAULT_RETENTION_DAYS },
+                { "SimaxLogDays", DEFAULT_RETENTION_DAYS },
+                { "StateLogDays", DEFAULT_RETENTION_DAYS },
+                { "DebugLogDays", DEFAULT_RETENTION_DAYS },
+                { "MTBILogDays", DEFAULT_RETENTION_DAYS },
+                { "TPLogDays", DEFAULT_RETENTION_DAYS },
+                { "PackingLogDays", DEFAULT_RETENTION_DAYS },
+                { "ConfigBackupDays", DEFAULT_RETENTION_DAYS }
+            };
+        }
+
+        private static void DeleteEmptyDirectories(string rootPath)
+        {
+            foreach (var directory in Directory.GetDirectories(rootPath))
+            {
+                DeleteEmptyDirectories(directory);
+
+                try
+                {
+                    if (Directory.GetFiles(directory).Length == 0 &&
+                        Directory.GetDirectories(directory).Length == 0)
+                    {
+                        Directory.Delete(directory);
+                    }
+                }
+                catch (Exception e)
+                {
+                    Trace.WriteLine(DateTime.Now + "," + e.ToString());
+                }
+            }
+        }
+    }
+
     public class LogManager
     {
-        private readonly TimeSpan DEFAULT_AUTO_CLEAR_DATE = new TimeSpan(60, 0, 0, 0);
-
         public static readonly string LOG_ROOT_PATH = Path.Combine(FAFramework.ConfigClasses.GlobalConst.ROOT_PATH, "Log");
         public static readonly string SYSTEM_LOG_PATH = AppDomain.CurrentDomain.BaseDirectory + @"Log\SystemLog\";
         public static readonly string TRACELOG_PATH = @"TraceLog\";
@@ -111,6 +383,7 @@ namespace FAFramework.Manager
         public static readonly string STATE_LOG_PATH = @"StateLog\";
         public static readonly string DEBUG_LOG_PATH = @"DebugLog\";
         public static readonly string MTBILOG_PATH = @"MTBI\";
+        public static readonly string IMARKLOG_PATH = @"IMarkLog\";
 
         private static volatile LogManager _instance = null;
         private static object syncRoot = new Object();
@@ -190,7 +463,7 @@ namespace FAFramework.Manager
             try
             {
 
-                DateTime date = WriteLog(SYSTEM_LOG_PATH, string.Empty, log);
+                DateTime date = WriteLog(SYSTEM_LOG_PATH, string.Empty, log, false, LogRetentionSettings.SystemLogDays);
 
                 if (OnWriteSystemLog != null)
                 {
@@ -218,7 +491,7 @@ namespace FAFramework.Manager
                 if (IsEnabledTraceLog == false) return;
 
                 string path = Path.Combine(LOG_ROOT_PATH, equipment.Name, TRACELOG_PATH);
-                DateTime date = WriteCSVLog(path, string.Empty, log, "\t");
+                DateTime date = WriteCSVLog(path, string.Empty, log, "\t", false, LogRetentionSettings.TraceLogDays);
 
                 if (OnWriteTraceLog != null)
                 {
@@ -235,12 +508,31 @@ namespace FAFramework.Manager
             }
         }
 
+        public void WriteIMarkLog(Equipment.EquipmentBase equipment, object log)
+        {
+            try
+            {
+                if (equipment == null)
+                {
+                    WriteSystemLog(log);
+                    return;
+                }
+
+                string path = Path.Combine(LOG_ROOT_PATH, equipment.Name, IMARKLOG_PATH);
+                WriteCSVLog(path, string.Empty, log, "\t", false, LogRetentionSettings.IMarkLogDays);
+            }
+            catch (Exception e)
+            {
+                Trace.WriteLine(DateTime.Now + "," + e.ToString());
+            }
+        }
+
         public void WriteAlarmLog(Equipment.EquipmentBase equipment, object log)
         {
             try
             {
                 string path = Path.Combine(LOG_ROOT_PATH, equipment.Name, ALARMLOG_PATH);
-                DateTime date = WriteLog(path, string.Empty, log);
+                DateTime date = WriteLog(path, string.Empty, log, false, LogRetentionSettings.AlarmLogDays);
 
                 if (OnWriteAlarmLog != null)
                 {
@@ -262,7 +554,7 @@ namespace FAFramework.Manager
             try
             {
                 string path = Path.Combine(LOG_ROOT_PATH, equipment.Name, ECLOG_PATH);
-                DateTime date = WriteCSVLog(path, string.Empty, log, "\t");
+                DateTime date = WriteCSVLog(path, string.Empty, log, "\t", false, LogRetentionSettings.ECLogDays);
 
                 if (OnWriteECLog != null)
                 {
@@ -284,7 +576,7 @@ namespace FAFramework.Manager
             try
             {
                 string path = Path.Combine(LOG_ROOT_PATH, equipment.Name, EC_PARSING_LOG_PATH);
-                DateTime date = WriteCSVLog(path, string.Empty, log, "\t");
+                DateTime date = WriteCSVLog(path, string.Empty, log, "\t", false, LogRetentionSettings.ECParsingLogDays);
 
                 if (OnWriteECParsingLog != null)
                 {
@@ -317,7 +609,7 @@ namespace FAFramework.Manager
 
                 string line = operatorID + ", " + log;
                 string path = Path.Combine(LOG_ROOT_PATH, equipment.Name, PRODUCT_PATH);
-                DateTime date = WriteCSVLog(path, string.Empty, log, "\t");
+                DateTime date = WriteCSVLog(path, string.Empty, log, "\t", false, LogRetentionSettings.ProductLogDays);
 
                 if (OnWriteProductLog != null)
                 {
@@ -339,7 +631,7 @@ namespace FAFramework.Manager
             try
             {
                 string path = Path.Combine(LOG_ROOT_PATH, equipment.Name, SIMAXLOG_PATH);
-                DateTime date = WriteLog(path, string.Empty, log);
+                DateTime date = WriteLog(path, string.Empty, log, false, LogRetentionSettings.SimaxLogDays);
 
                 if (OnWriteSimaxLog != null)
                 {
@@ -361,7 +653,7 @@ namespace FAFramework.Manager
             try
             {
                 string path = Path.Combine(LOG_ROOT_PATH, equipment.Name, STATE_LOG_PATH);
-                DateTime date = WriteLog(path, string.Empty, log);
+                DateTime date = WriteLog(path, string.Empty, log, false, LogRetentionSettings.StateLogDays);
 
                 if (OnWriteStateLog != null)
                 {
@@ -383,7 +675,7 @@ namespace FAFramework.Manager
             try
             {
                 string path = Path.Combine(LOG_ROOT_PATH, equipment.Name, DEBUG_LOG_PATH);
-                DateTime date = WriteLog(path, string.Empty, log);
+                DateTime date = WriteLog(path, string.Empty, log, false, LogRetentionSettings.DebugLogDays);
 
                 if (OnWriteStateLog != null)
                 {
@@ -400,7 +692,7 @@ namespace FAFramework.Manager
             }
         }
 
-        public DateTime WriteLog(string logRootPath, string filename_prefix, object log, bool useShiftTime = false)
+        public DateTime WriteLog(string logRootPath, string filename_prefix, object log, bool useShiftTime = false, int? retentionDays = null)
         {
             DateTime date = DateTime.Now;
             var saveDate = date;
@@ -422,6 +714,8 @@ namespace FAFramework.Manager
                 _logQueue.Enqueue(
                     delegate ()
                     {
+                        LogRetentionSettings.DeleteOldFiles(logRootPath, retentionDays ?? LogRetentionSettings.DefaultDays, true);
+
                         if (Directory.Exists(path) == false)
                             Directory.CreateDirectory(path);
 
@@ -454,7 +748,7 @@ namespace FAFramework.Manager
             return date;
         }
 
-        public DateTime WriteNotAppedLog(string logRootPath, string filename_prefix, object log, string seperator, bool useShiftTime = false)
+        public DateTime WriteNotAppedLog(string logRootPath, string filename_prefix, object log, string seperator, bool useShiftTime = false, int? retentionDays = null)
         {
             DateTime date = DateTime.Now;
             var saveDate = date;
@@ -476,6 +770,8 @@ namespace FAFramework.Manager
                 _logQueue.Enqueue(
                     delegate ()
                     {
+                        LogRetentionSettings.DeleteOldFiles(logRootPath, retentionDays ?? LogRetentionSettings.DefaultDays, true);
+
                         if (Directory.Exists(path) == false)
                             Directory.CreateDirectory(path);
 
@@ -500,7 +796,7 @@ namespace FAFramework.Manager
             return date;
         }
 
-        public DateTime WriteCSVLog(string logRootPath, string filename, object log, string seperator, bool useShiftTime = false)
+        public DateTime WriteCSVLog(string logRootPath, string filename, object log, string seperator, bool useShiftTime = false, int? retentionDays = null)
         {
             DateTime date = DateTime.Now;
             var saveDate = date;
@@ -522,16 +818,8 @@ namespace FAFramework.Manager
                 _logQueue.Enqueue(
                     delegate ()
                     {
-                        var now = DateTime.Now;
-                        Utility.FileUtility.DeleteAllFile(FAFramework.ConfigClasses.GlobalConst.CONFIG_BACKUP_PATH,
-                                    delegate (string deleteFileName)
-                                    {
-                                        var creationTime = File.GetCreationTime(deleteFileName);
-                                        if (now - creationTime > DEFAULT_AUTO_CLEAR_DATE)
-                                            return true;
-                                        else
-                                            return false;
-                                    }, true);
+                        LogRetentionSettings.DeleteOldFiles(logRootPath, retentionDays ?? LogRetentionSettings.DefaultDays, true);
+                        LogRetentionSettings.DeleteOldFiles(FAFramework.ConfigClasses.GlobalConst.CONFIG_BACKUP_PATH, LogRetentionSettings.ConfigBackupDays, true, true);
 
                         if (Directory.Exists(path) == false)
                             Directory.CreateDirectory(path);

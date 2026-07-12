@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LogRetentionSettings>
+  <!-- Unit: days. Invalid or missing values fall back to DefaultDays. -->
+  <DefaultDays>7</DefaultDays>
+  <SystemLogDays>7</SystemLogDays>
+  <TraceLogDays>7</TraceLogDays>
+  <IMarkLogDays>7</IMarkLogDays>
+  <AlarmLogDays>7</AlarmLogDays>
+  <ECLogDays>7</ECLogDays>
+  <ECParsingLogDays>7</ECParsingLogDays>
+  <ProductLogDays>7</ProductLogDays>
+  <SimaxLogDays>7</SimaxLogDays>
+  <StateLogDays>7</StateLogDays>
+  <DebugLogDays>7</DebugLogDays>
+  <MTBILogDays>7</MTBILogDays>
+  <TPLogDays>7</TPLogDays>
+  <PackingLogDays>7</PackingLogDays>
+  <ConfigBackupDays>7</ConfigBackupDays>
+</LogRetentionSettings>

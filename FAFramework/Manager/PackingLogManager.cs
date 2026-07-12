@@ -20,8 +20,6 @@ namespace FAFramework.Manager
 
         public bool Run { get; set; }
 
-        private readonly TimeSpan DEFAULT_AUTO_CLEAR_DATE = new TimeSpan(60, 0, 0, 0);
-
         public PackingLogManager()
         {
             Run = true;
@@ -49,15 +47,7 @@ namespace FAFramework.Manager
 
                             if (now.Day != lastTime.Day)
                             {
-                                DeleteAllFile(LOG_PATH,
-                                    delegate (string filename)
-                                    {
-                                        var creationTime = File.GetCreationTime(filename);
-                                        if (now - creationTime > DEFAULT_AUTO_CLEAR_DATE)
-                                            return true;
-                                        else
-                                            return false;
-                                    }, true);
+                                LogRetentionSettings.DeleteOldFiles(LOG_PATH, LogRetentionSettings.PackingLogDays, true);
                             }
 
                             lastTime = now;

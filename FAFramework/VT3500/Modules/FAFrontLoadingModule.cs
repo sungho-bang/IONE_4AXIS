@@ -2,9 +2,11 @@
 using FAFramework.Utility;
 using FALibrary;
 using FALibrary.Part.MemoryBasePart;
+using FALibrary.Part.MMCPart;
 using FALibrary.Sequence;
 using FALibrary.Utility;
 using System;
+using System.Globalization;
 using FAFramework.VT3500.ExtendedParts;
 using FAFramework.VT3500.JobInfo;
 using FALibrary.Part.Inverter;
@@ -12,6 +14,7 @@ namespace FAFramework.VT3500.Modules
 {
     public class FAFrontLoadingModule : Module.FAPassModule
     {
+        private const string FRONT_IMARK_SEQUENCE_NAME = "TapeLoadingMoveWithIMark";
 
         #region Sequences
         //Auto Sequence 
@@ -406,6 +409,69 @@ namespace FAFramework.VT3500.Modules
         public SubUnits.FAPressUnit FirstPressUnit { get; set; } // FirstPressUnit 참조
         public SubUnits.FAPressUnit SecondPressUnit { get; set; } // SecondPressUnit 참조
         public SubUnits.FAPressUnit ThirdPressUnit { get; set; } // ThirdPressUnit 참조
+        #endregion
+
+        #region I-Mark Log
+        private void WriteFrontIMarkLog(string step, string message)
+        {
+            WriteFrontIMarkLog(step, message, null, null, null);
+        }
+
+        private void WriteFrontIMarkLog(string step, string message, bool? frontIMarkArmed)
+        {
+            WriteFrontIMarkLog(step, message, frontIMarkArmed, null, null);
+        }
+
+        private void WriteFrontIMarkLog(string step, string message, bool? frontIMarkArmed, TimeSpan? elapsed)
+        {
+            WriteFrontIMarkLog(step, message, frontIMarkArmed, elapsed, null);
+        }
+
+        private void WriteFrontIMarkLog(string step, string message, bool? frontIMarkArmed, TimeSpan? elapsed, double? offsetTargetPosition)
+        {
+            var log = new Manager.IMarkLogInfo();
+            log.ModuleName = Name;
+            log.ProductID = ProductInfo == null ? string.Empty : ProductInfo.UniqueID;
+            log.SequenceName = FRONT_IMARK_SEQUENCE_NAME;
+            log.Step = step;
+            log.UseFrontIMark = UseFrontIMark.ToString();
+            log.FrontIMarkArmed = frontIMarkArmed.HasValue ? frontIMarkArmed.Value.ToString() : string.Empty;
+            log.SensorStatus = GetFrontIMarkSensorStatus();
+            log.ServoRunFlag = TapeLoadingServo == null ? string.Empty : TapeLoadingServo.RunFlag.ToString();
+            log.ActualPos = TapeLoadingServo == null ? string.Empty : FormatFrontIMarkValue(TapeLoadingServo.ActualPos);
+            log.FastTargetPos = TapeLoadingServo == null ? string.Empty : FormatFrontIMarkPosition(TapeLoadingServo.TapeLoadingPos);
+            log.SlowTargetPos = TapeLoadingServo == null ? string.Empty : FormatFrontIMarkPosition(TapeLoadingServo.TapeLoadingSlowPos);
+            log.SensorOffset = FormatFrontIMarkValue(FrontIMarkSensorOffset);
+            log.OffsetTargetPos = offsetTargetPosition.HasValue ? FormatFrontIMarkValue(offsetTargetPosition.Value) : string.Empty;
+            log.TimeoutMs = TimeFrontIMarkTimeout == null ? string.Empty : FormatFrontIMarkValue(TimeFrontIMarkTimeout.Time.TotalMilliseconds);
+            log.ElapsedMs = elapsed.HasValue ? FormatFrontIMarkValue(elapsed.Value.TotalMilliseconds) : string.Empty;
+            log.Message = message;
+
+            Manager.LogManager.Instance.WriteIMarkLog(Equipment, log);
+            WriteTraceLog(string.Format("I-Mark {0} : {1}", step, message));
+        }
+
+        private string GetFrontIMarkSensorStatus()
+        {
+            if (FrontIMarkCheckSensor == null)
+                return "NULL";
+
+            var status = FrontIMarkCheckSensor.Status == null ? "NULL_STATUS" : FrontIMarkCheckSensor.Status.ToString();
+            return string.Format("{0}(IsOn={1},IsOff={2})", status, FrontIMarkCheckSensor.IsOn, FrontIMarkCheckSensor.IsOff);
+        }
+
+        private string FormatFrontIMarkPosition(FAMMCPosition position)
+        {
+            if (position == null)
+                return string.Empty;
+
+            return FormatFrontIMarkValue(position.Position);
+        }
+
+        private string FormatFrontIMarkValue(double value)
+        {
+            return value.ToString("0.###", CultureInfo.InvariantCulture);
+        }
         #endregion
 
         #region InterLock
@@ -1886,16 +1952,22 @@ namespace FAFramework.VT3500.Modules
         {
             var seq = TapeLoadingMoveWithIMark;
             bool frontIMarkArmed = false;
+            bool frontIMarkWaitingOffLogged = false;
+            bool frontIMarkArmedLogged = false;
             double frontIMarkStopPosition = 0;
 
             seq.OnStart += delegate
             {
                 frontIMarkArmed = false;
+                frontIMarkWaitingOffLogged = false;
+                frontIMarkArmedLogged = false;
                 frontIMarkStopPosition = 0;
+                WriteFrontIMarkLog("START", "Front I-Mark sequence started.");
             };
 
             seq.OnTerminate += delegate
             {
+                WriteFrontIMarkLog("TERMINATE", "Front I-Mark sequence terminated.", frontIMarkArmed);
                 frontIMarkArmed = false;
             };
 
@@ -1904,25 +1976,46 @@ namespace FAFramework.VT3500.Modules
                 {
                     if (UseFrontIMark)
                     {
+                        WriteFrontIMarkLog("USE_IMARK", "UseFrontIMark is ON. Start fast approach before slow I-Mark search.", frontIMarkArmed, time);
                         actor.NextStep();
                     }
                     else
                     {
+                        WriteFrontIMarkLog("UNUSE_IMARK", "UseFrontIMark is OFF. Move by normal TapeLoadingPos only.", frontIMarkArmed, time);
                         actor.NextStep("UnUseIMark");
                     }
                 });
 
+            seq.AddItem(
+                (actor, time) =>
+                {
+                    WriteFrontIMarkLog("FAST_MOVE_START", "Move TapeLoadingServo to TapeLoadingPos.", frontIMarkArmed, time);
+                    actor.NextStep();
+                });
             seq.AddItem(TapeLoadingServo.MoveTapeLoadingPos.Sequence);
+            seq.AddItem(
+                (actor, time) =>
+                {
+                    WriteFrontIMarkLog("FAST_MOVE_END", "TapeLoadingPos move completed. Next step is slow I-Mark search.", frontIMarkArmed, time);
+                    actor.NextStep();
+                });
             seq.AddStep("SlowSearch").StepIndex = seq.AddItem(
                 (actor) =>
                 {
                     if (TapeLoadingServo.TapeLoadingSlowPos == null)
                     {
+                        WriteFrontIMarkLog("ALARM_NULL_SLOW_POS", "TapeLoadingServo.TapeLoadingSlowPos is null. Cannot start slow search.", frontIMarkArmed);
                         RaiseAlarm(actor, AlarmFrontIMarkCheckTimeOut, "TapeLoadingServo.TapeLoadingSlowPos is null");
                         return;
                     }
 
                     frontIMarkArmed = FrontIMarkCheckSensor != null && FrontIMarkCheckSensor.IsOff;
+                    frontIMarkArmedLogged = frontIMarkArmed;
+                    frontIMarkWaitingOffLogged = !frontIMarkArmed;
+                    WriteFrontIMarkLog(
+                        frontIMarkArmed ? "SLOW_SEARCH_START_ARMED" : "SLOW_SEARCH_START_WAIT_OFF",
+                        frontIMarkArmed ? "X1137 is already OFF. Rising edge can be detected." : "X1137 is ON at slow-search start. Wait until it turns OFF before accepting next ON.",
+                        frontIMarkArmed);
                     TapeLoadingServo.MoveTapeLoadingSlowPos.Execute(actor);
                 });
 
@@ -1932,6 +2025,7 @@ namespace FAFramework.VT3500.Modules
                     if (FrontIMarkCheckSensor == null)
                     {
                         TapeLoadingServo.Stop.Execute(actor);
+                        WriteFrontIMarkLog("ALARM_SENSOR_NULL", "FrontIMarkCheckSensor is null. Stop TapeLoadingServo and raise alarm.", frontIMarkArmed, time);
                         RaiseAlarm(actor, AlarmFrontIMarkCheckTimeOut, "FrontIMarkCheckSensor is null");
                         return;
                     }
@@ -1939,18 +2033,31 @@ namespace FAFramework.VT3500.Modules
                     if (!frontIMarkArmed)
                     {
                         if (FrontIMarkCheckSensor.IsOff)
+                        {
                             frontIMarkArmed = true;
+                            if (!frontIMarkArmedLogged)
+                            {
+                                frontIMarkArmedLogged = true;
+                                WriteFrontIMarkLog("SENSOR_OFF_ARMED", "X1137 changed to OFF. Next ON will be treated as I-Mark edge.", frontIMarkArmed, time);
+                            }
+                        }
+                        else if (!frontIMarkWaitingOffLogged)
+                        {
+                            frontIMarkWaitingOffLogged = true;
+                            WriteFrontIMarkLog("WAIT_SENSOR_OFF", "X1137 is still ON. Ignore current ON until sensor turns OFF.", frontIMarkArmed, time);
+                        }
                     }
                     else if (FrontIMarkCheckSensor.IsOn)
                     {
                         TapeLoadingServo.Stop.Execute(actor);
                         frontIMarkStopPosition = TapeLoadingServo.ActualPos;
-                        WriteTraceLog($"Front I-Mark ON. TapeLoadingServo ActualPos={frontIMarkStopPosition}, X1137={FrontIMarkCheckSensor.Status}");
+                        WriteFrontIMarkLog("SENSOR_ON_STOP", string.Format("X1137 ON edge detected. Stop TapeLoadingServo at ActualPos={0}.", FormatFrontIMarkValue(frontIMarkStopPosition)), frontIMarkArmed, time);
                         actor.NextStep("SensorOffset");
                     }
                     else if (TimeFrontIMarkTimeout != null && TimeFrontIMarkTimeout.Time < time)
                     {
                         TapeLoadingServo.Stop.Execute(actor);
+                        WriteFrontIMarkLog("ALARM_TIMEOUT", "Front I-Mark was not detected before timeout. Stop TapeLoadingServo and raise alarm.", frontIMarkArmed, time);
                         RaiseAlarm(actor, AlarmFrontIMarkCheckTimeOut);
                     }
                 });
@@ -1960,25 +2067,50 @@ namespace FAFramework.VT3500.Modules
                 {
                     if (FrontIMarkSensorOffset <= 0)
                     {
+                        WriteFrontIMarkLog("OFFSET_SKIP", "FrontIMarkSensorOffset is 0 or less. Skip offset move.", frontIMarkArmed, time, frontIMarkStopPosition);
                         actor.NextStep("Terminate");
                         return;
                     }
 
                     if (TapeLoadingServo.TargetPosition == null || TapeLoadingServo.TapeLoadingSlowPos == null)
                     {
+                        WriteFrontIMarkLog("ALARM_NULL_OFFSET_POS", "TapeLoadingServo.TargetPosition or TapeLoadingSlowPos is null. Cannot start offset move.", frontIMarkArmed, time);
                         RaiseAlarm(actor, AlarmFrontIMarkCheckTimeOut, "TapeLoadingServo.TargetPosition or TapeLoadingSlowPos is null");
                         return;
                     }
 
                     TapeLoadingServo.TapeLoadingSlowPos.CopyTo(TapeLoadingServo.TargetPosition);
                     TapeLoadingServo.TargetPosition.Position = frontIMarkStopPosition + FrontIMarkSensorOffset;
-                    WriteTraceLog($"Front I-Mark offset move. StopPos={frontIMarkStopPosition}, Offset={FrontIMarkSensorOffset}, Target={TapeLoadingServo.TargetPosition.Position}");
+                    WriteFrontIMarkLog(
+                        "OFFSET_MOVE_START",
+                        string.Format("Move sensor offset. StopPos={0}, Offset={1}, Target={2}.", FormatFrontIMarkValue(frontIMarkStopPosition), FormatFrontIMarkValue(FrontIMarkSensorOffset), FormatFrontIMarkValue(TapeLoadingServo.TargetPosition.Position)),
+                        frontIMarkArmed,
+                        time,
+                        TapeLoadingServo.TargetPosition.Position);
                     actor.NextStep();
                 });
             seq.AddItem(TapeLoadingServo.MoveToPos.Sequence);
+            seq.AddItem(
+                (actor, time) =>
+                {
+                    WriteFrontIMarkLog("OFFSET_MOVE_END", "Offset move completed.", frontIMarkArmed, time, TapeLoadingServo.TargetPosition == null ? frontIMarkStopPosition + FrontIMarkSensorOffset : TapeLoadingServo.TargetPosition.Position);
+                    actor.NextStep();
+                });
             seq.AddItem("Terminate");
 
-            seq.AddStep("UnUseIMark").StepIndex = seq.AddItem(TapeLoadingServo.MoveTapeLoadingPos.Sequence);
+            seq.AddStep("UnUseIMark").StepIndex = seq.AddItem(
+                (actor, time) =>
+                {
+                    WriteFrontIMarkLog("UNUSE_MOVE_START", "Normal TapeLoadingPos move started without Front I-Mark.", frontIMarkArmed, time);
+                    actor.NextStep();
+                });
+            seq.AddItem(TapeLoadingServo.MoveTapeLoadingPos.Sequence);
+            seq.AddItem(
+                (actor, time) =>
+                {
+                    WriteFrontIMarkLog("UNUSE_MOVE_END", "Normal TapeLoadingPos move completed without Front I-Mark.", frontIMarkArmed, time);
+                    actor.NextStep("Terminate");
+                });
             seq.AddStep("Terminate").StepIndex = seq.AddTerminate();
         }
 

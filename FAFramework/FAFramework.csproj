@@ -244,6 +244,9 @@
     <Compile Include="GUI\Standard\SubUnitTimeSettingControl.xaml.cs">
       <DependentUpon>SubUnitTimeSettingControl.xaml</DependentUpon>
     </Compile>
+    <Compile Include="GUI\Standard\LogRetentionSettingControl.xaml.cs">
+      <DependentUpon>LogRetentionSettingControl.xaml</DependentUpon>
+    </Compile>
     <Compile Include="GUI\Standard\SystemSettingControl.xaml.cs">
       <DependentUpon>SystemSettingControl.xaml</DependentUpon>
     </Compile>
@@ -624,6 +627,10 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="GUI\Standard\LogRetentionSettingControl.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="GUI\Standard\SystemSettingControl.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
@@ -828,6 +835,9 @@
     <AppDesigner Include="Properties\" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="config\log_retention.xml">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="DLL\FALibrary.dll" />
     <Resource Include="Images\Sequence2.png" />
     <Resource Include="Images\Sequence3.png" />

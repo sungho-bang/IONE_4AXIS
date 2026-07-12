@@ -1,0 +1,57 @@
+<UserControl x:Class="FAFramework.GUI.Standard.LogRetentionSettingControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:converter="clr-namespace:FAFramework.Utility.Converter"
+             mc:Ignorable="d"
+             d:DesignHeight="600" d:DesignWidth="900"
+             DataContext="{Binding RelativeSource={RelativeSource self}}">
+    <UserControl.Resources>
+        <converter:BoolInverseConverter x:Key="BoolInverseConverter" />
+    </UserControl.Resources>
+    <Grid Margin="6"
+          IsEnabled="{Binding ReadOnly, Converter={StaticResource BoolInverseConverter}}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+        </Grid.RowDefinitions>
+        <TextBlock Text="로그 보관 기간"
+                   FontSize="24"
+                   FontWeight="Bold"
+                   Margin="2,0,2,8" />
+        <ListView Grid.Row="1"
+                  ItemsSource="{Binding RetentionItems}"
+                  HorizontalAlignment="Stretch"
+                  VerticalAlignment="Stretch">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="항목" Width="210"
+                                    DisplayMemberBinding="{Binding DisplayName}" />
+                    <GridViewColumn Header="설정 키" Width="170"
+                                    DisplayMemberBinding="{Binding Key}" />
+                    <GridViewColumn Header="보관일" Width="120">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBox Text="{Binding Days, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         Tag="Days"
+                                         MinWidth="80"
+                                         HorizontalContentAlignment="Center"
+                                         InputScope="Number"
+                                         PreviewTextInput="DaysTextBox_PreviewTextInput"
+                                         DataObject.Pasting="DaysTextBox_Pasting" />
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                    <GridViewColumn Header="대상" Width="360"
+                                    DisplayMemberBinding="{Binding Description}" />
+                </GridView>
+            </ListView.View>
+        </ListView>
+    </Grid>
+</UserControl>

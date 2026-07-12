@@ -30,6 +30,8 @@ namespace FAFramework
 
         protected override void OnStartup(StartupEventArgs e)
         {
+            ClearOldRootSystemLog();
+
             TextWriterTraceListener textWriterTraceListener =
     new TextWriterTraceListener("SystemLog.log");
             Trace.Listeners.Add(textWriterTraceListener);
@@ -51,6 +53,23 @@ namespace FAFramework
             }
             else
                 base.OnStartup(e);
+        }
+
+        private static void ClearOldRootSystemLog()
+        {
+            try
+            {
+                string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "SystemLog.log");
+                if (File.Exists(path) == false) return;
+
+                var fileInfo = new FileInfo(path);
+                var retention = new TimeSpan(Manager.LogRetentionSettings.SystemLogDays, 0, 0, 0);
+                if (DateTime.Now - fileInfo.CreationTime > retention)
+                    fileInfo.Delete();
+            }
+            catch
+            {
+            }
         }
 
         private static void CurrentDomain_UnhandledException(object sender, UnhandledExceptionEventArgs e)
