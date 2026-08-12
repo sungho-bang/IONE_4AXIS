@@ -15,6 +15,7 @@ namespace FAFramework.VT3500.Modules
     public class FAFrontLoadingModule : Module.FAPassModule
     {
         private const string FRONT_IMARK_SEQUENCE_NAME = "TapeLoadingMoveWithIMark";
+        private bool _frontIMarkSensorOnHandled;
 
         #region Sequences
         //Auto Sequence 
@@ -855,6 +856,12 @@ namespace FAFramework.VT3500.Modules
                 BandLoadingInitLock = false;
                 RearStop = false;
                 PlaceOn = false;
+            };
+            seq.OnTerminate += delegate
+            {
+                // 홈 동작 중 들어온 ON 신호는 이미 처리된 신호로 간주한다.
+                // 이후 센서가 OFF로 확인되어야 다음 ON을 I-Mark로 다시 허용한다.
+                _frontIMarkSensorOnHandled = FrontIMarkCheckSensor != null && FrontIMarkCheckSensor.IsOn;
             };
             seq.AddItem((o) => { TapeCoverServo.ServoOnAction.Execute(this); });
             seq.AddItem(TapeHoldGrip.Grip.Sequence);
@@ -1707,19 +1714,17 @@ namespace FAFramework.VT3500.Modules
                  if (FeedingBeforeLock)
                  {
                      FeedingBeforeLock = false;
+                     // 정지 전에 피딩을 완료하지 못한 경우에만 앞쪽 피딩을 다시 실행한다.
                      actor.NextStep();
                  }
                  else
                  {
-                     //if (ThirdPressModule.UsePress)
-                     //{
-                     //    actor.NextStep("PressProcess");
-                     //}
-                     //else
-                     //{
-                     //    actor.NextStep("UnUseTomson");
-                     //}
-                     actor.NextStep();
+                     // 정상 반복에서는 직전 반복 마지막에 원단 피딩이 이미 완료되어 있다.
+                     // 앞쪽 TapeMovePickCylinder를 건너뛰어 184 위치로 중복 이동하지 않는다.
+                     // 프레스 미사용도 PressProcess를 거쳐 Home 동작을 완료한 뒤
+                     // 아래 분기에서 UnUseTomson 피딩을 한 번만 실행해야 한다.
+                     WriteTraceLog("MoveTapeLoadingPos Skip (Normal Loop)");
+                     actor.NextStep("PressProcess");
                  }
              });
             seq.AddItem(TapeMovePickCylinder); 
@@ -1952,15 +1957,11 @@ namespace FAFramework.VT3500.Modules
         {
             var seq = TapeLoadingMoveWithIMark;
             bool frontIMarkArmed = false;
-            bool frontIMarkWaitingOffLogged = false;
-            bool frontIMarkArmedLogged = false;
             double frontIMarkStopPosition = 0;
 
             seq.OnStart += delegate
             {
                 frontIMarkArmed = false;
-                frontIMarkWaitingOffLogged = false;
-                frontIMarkArmedLogged = false;
                 frontIMarkStopPosition = 0;
                 WriteFrontIMarkLog("START", "Front I-Mark sequence started.");
             };
@@ -2000,7 +2001,7 @@ namespace FAFramework.VT3500.Modules
                     actor.NextStep();
                 });
             seq.AddStep("SlowSearch").StepIndex = seq.AddItem(
-                (actor) =>
+                (FASequence actor, TimeSpan time) =>
                 {
                     if (TapeLoadingServo.TapeLoadingSlowPos == null)
                     {
@@ -2009,13 +2010,37 @@ namespace FAFramework.VT3500.Modules
                         return;
                     }
 
-                    frontIMarkArmed = FrontIMarkCheckSensor != null && FrontIMarkCheckSensor.IsOff;
-                    frontIMarkArmedLogged = frontIMarkArmed;
-                    frontIMarkWaitingOffLogged = !frontIMarkArmed;
-                    WriteFrontIMarkLog(
-                        frontIMarkArmed ? "SLOW_SEARCH_START_ARMED" : "SLOW_SEARCH_START_WAIT_OFF",
-                        frontIMarkArmed ? "X1137 is already OFF. Rising edge can be detected." : "X1137 is ON at slow-search start. Wait until it turns OFF before accepting next ON.",
-                        frontIMarkArmed);
+                    if (FrontIMarkCheckSensor == null)
+                    {
+                        TapeLoadingServo.Stop.Execute(actor);
+                        WriteFrontIMarkLog("ALARM_SENSOR_NULL", "FrontIMarkCheckSensor is null. Stop TapeLoadingServo and raise alarm.", frontIMarkArmed);
+                        RaiseAlarm(actor, AlarmFrontIMarkCheckTimeOut, "FrontIMarkCheckSensor is null");
+                        return;
+                    }
+
+                    frontIMarkArmed = true;
+
+                    if (FrontIMarkCheckSensor.IsOff)
+                    {
+                        _frontIMarkSensorOnHandled = false;
+                        WriteFrontIMarkLog("SLOW_SEARCH_START_ARMED", "X1137 is OFF. Start slow search and accept the next ON once.", frontIMarkArmed);
+                    }
+                    else if (_frontIMarkSensorOnHandled)
+                    {
+                        WriteFrontIMarkLog("SENSOR_ON_ALREADY_HANDLED", "X1137 is still ON from the previously handled signal. Ignore it and continue to the next operation.", frontIMarkArmed);
+                        actor.NextStep("Terminate");
+                        return;
+                    }
+                    else
+                    {
+                        _frontIMarkSensorOnHandled = true;
+                        TapeLoadingServo.Stop.Execute(actor);
+                        frontIMarkStopPosition = TapeLoadingServo.ActualPos;
+                        WriteFrontIMarkLog("SENSOR_ON_STOP", string.Format("X1137 ON detected once at slow-search start. Stop TapeLoadingServo at ActualPos={0} and continue.", FormatFrontIMarkValue(frontIMarkStopPosition)), frontIMarkArmed);
+                        actor.NextStep("SensorOffset");
+                        return;
+                    }
+
                     TapeLoadingServo.MoveTapeLoadingSlowPos.Execute(actor);
                 });
 
@@ -2030,31 +2055,21 @@ namespace FAFramework.VT3500.Modules
                         return;
                     }
 
-                    if (!frontIMarkArmed)
+                    if (FrontIMarkCheckSensor.IsOff)
                     {
-                        if (FrontIMarkCheckSensor.IsOff)
-                        {
-                            frontIMarkArmed = true;
-                            if (!frontIMarkArmedLogged)
-                            {
-                                frontIMarkArmedLogged = true;
-                                WriteFrontIMarkLog("SENSOR_OFF_ARMED", "X1137 changed to OFF. Next ON will be treated as I-Mark edge.", frontIMarkArmed, time);
-                            }
-                        }
-                        else if (!frontIMarkWaitingOffLogged)
-                        {
-                            frontIMarkWaitingOffLogged = true;
-                            WriteFrontIMarkLog("WAIT_SENSOR_OFF", "X1137 is still ON. Ignore current ON until sensor turns OFF.", frontIMarkArmed, time);
-                        }
+                        _frontIMarkSensorOnHandled = false;
                     }
-                    else if (FrontIMarkCheckSensor.IsOn)
+                    else if (!_frontIMarkSensorOnHandled)
                     {
+                        _frontIMarkSensorOnHandled = true;
                         TapeLoadingServo.Stop.Execute(actor);
                         frontIMarkStopPosition = TapeLoadingServo.ActualPos;
-                        WriteFrontIMarkLog("SENSOR_ON_STOP", string.Format("X1137 ON edge detected. Stop TapeLoadingServo at ActualPos={0}.", FormatFrontIMarkValue(frontIMarkStopPosition)), frontIMarkArmed, time);
+                        WriteFrontIMarkLog("SENSOR_ON_STOP", string.Format("X1137 OFF-to-ON detected once. Stop TapeLoadingServo at ActualPos={0} and continue.", FormatFrontIMarkValue(frontIMarkStopPosition)), frontIMarkArmed, time);
                         actor.NextStep("SensorOffset");
+                        return;
                     }
-                    else if (TimeFrontIMarkTimeout != null && TimeFrontIMarkTimeout.Time < time)
+
+                    if (TimeFrontIMarkTimeout != null && TimeFrontIMarkTimeout.Time < time)
                     {
                         TapeLoadingServo.Stop.Execute(actor);
                         WriteFrontIMarkLog("ALARM_TIMEOUT", "Front I-Mark was not detected before timeout. Stop TapeLoadingServo and raise alarm.", frontIMarkArmed, time);

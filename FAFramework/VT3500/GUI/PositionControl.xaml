@@ -158,11 +158,11 @@
                             <StackPanel>
                                 <TextBlock Text="원단 피치" HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="champane &amp; Limousines" FontSize="30" FontWeight="UltraLight" Margin="10,20" Foreground="White"/>
                                 <TextBox Text="{Binding JobInstance.FeedingPitch}" FontSize="30" Background="White" VerticalAlignment="Bottom" HorizontalAlignment="Center" VerticalContentAlignment="Bottom" HorizontalContentAlignment="Center" Width="300" Height="60" Margin="5,12" TextAlignment="Center" FontWeight="Light"/>
-                                <DockPanel Margin="20,0,0,0">
+                                <DockPanel Margin="20,0,0,0" Visibility="Collapsed">
                                     <TextBlock Text="I-Mark Slow 거리" FontSize="18" VerticalAlignment="Center" TextAlignment="Center" Width="160"/>
                                     <TextBox Text="{Binding JobInstance.FrontIMarkSlowDistance}" FontSize="18" Background="White" VerticalAlignment="Center" HorizontalAlignment="Center" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" Width="120" Height="34" Margin="5" TextAlignment="Center" FontWeight="Light"/>
                                 </DockPanel>
-                                <DockPanel Margin="20,0,0,0">
+                                <DockPanel Margin="20,0,0,0" Visibility="Collapsed">
                                     <TextBlock Text="I-Mark 설치 보정" FontSize="18" VerticalAlignment="Center" TextAlignment="Center" Width="160"/>
                                     <TextBox Text="{Binding JobInstance.FrontIMarkSensorOffset}" FontSize="18" Background="White" VerticalAlignment="Center" HorizontalAlignment="Center" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" Width="120" Height="34" Margin="5" TextAlignment="Center" FontWeight="Light"/>
                                 </DockPanel>

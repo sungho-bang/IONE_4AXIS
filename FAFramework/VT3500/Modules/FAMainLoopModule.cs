@@ -295,7 +295,7 @@ namespace FAFramework.VT3500.Modules
             #endregion
 
             seq.AddItem((object obj) => WriteTraceLog("START INITIALIZING"));
-            seq.AddItem(LoadJob);
+            seq.AddItem(LoadJobForInitialize);
             seq.AddItem(eqp.FrontModule.Initialize, eqp.RearModule.Initialize);
             seq.AddItem(
                 (o) =>
@@ -374,6 +374,16 @@ namespace FAFramework.VT3500.Modules
 
         private void LoadJob(FASequence actor, TimeSpan time)
         {
+            LoadJob(actor, time, false);
+        }
+
+        private void LoadJobForInitialize(FASequence actor, TimeSpan time)
+        {
+            LoadJob(actor, time, true);
+        }
+
+        private void LoadJob(FASequence actor, TimeSpan time, bool preserveGripperMotorSettings)
+        {
             var equip = Equipment as VT3500.SubEquipment;
             string jobname = SelectJob;
             string msg = "";
@@ -407,19 +417,24 @@ namespace FAFramework.VT3500.Modules
 
                             //var FinalSpeed = Convert.ToUInt32(VT3500Equipment.FrontModule.SpeedScale);
 
-                            //원단 피치 속도
-                            VT3500Equipment.FrontLoadingUnit.TapeLoadingServo.TapeLoadingPos.DriveSpeed = Feedspeed ;
-                            if (VT3500Equipment.FrontLoadingUnit.TapeLoadingServo.TapeUnUseImarkPos != null)
-                                VT3500Equipment.FrontLoadingUnit.TapeLoadingServo.TapeUnUseImarkPos.DriveSpeed = Feedspeed;
-                            //원단 피치 간격
-                            var frontFeedingPitch = MoveJobInfo.FeedingPitch;
-                            var frontIMarkSlowDistance = Math.Max(0, MoveJobInfo.FrontIMarkSlowDistance);
-                            var frontFastMovePosition = MoveJobInfo.UseFrontIMark ? Math.Max(0, frontFeedingPitch - frontIMarkSlowDistance) : frontFeedingPitch;
-                            VT3500Equipment.FrontLoadingUnit.TapeLoadingServo.TapeLoadingPos.Position = frontFastMovePosition;
-                            if (VT3500Equipment.FrontLoadingUnit.TapeLoadingServo.TapeLoadingSlowPos != null)
-                                VT3500Equipment.FrontLoadingUnit.TapeLoadingServo.TapeLoadingSlowPos.Position = frontFeedingPitch;
-                            if (VT3500Equipment.FrontLoadingUnit.TapeLoadingServo.TapeUnUseImarkPos != null)
-                                VT3500Equipment.FrontLoadingUnit.TapeLoadingServo.TapeUnUseImarkPos.Position = frontFeedingPitch;
+                            // 초기화 시에는 모터 설정 화면에서 저장한 그리퍼 위치/속도를 유지한다.
+                            // 일반 레시피 적용 시에만 JOB의 원단 피치 관련 값을 그리퍼 모터에 반영한다.
+                            if (!preserveGripperMotorSettings)
+                            {
+                                //원단 피치 속도
+                                VT3500Equipment.FrontLoadingUnit.TapeLoadingServo.TapeLoadingPos.DriveSpeed = Feedspeed;
+                                if (VT3500Equipment.FrontLoadingUnit.TapeLoadingServo.TapeUnUseImarkPos != null)
+                                    VT3500Equipment.FrontLoadingUnit.TapeLoadingServo.TapeUnUseImarkPos.DriveSpeed = Feedspeed;
+                                //원단 피치 간격
+                                var frontFeedingPitch = MoveJobInfo.FeedingPitch;
+                                var frontIMarkSlowDistance = Math.Max(0, MoveJobInfo.FrontIMarkSlowDistance);
+                                var frontFastMovePosition = MoveJobInfo.UseFrontIMark ? Math.Max(0, frontFeedingPitch - frontIMarkSlowDistance) : frontFeedingPitch;
+                                VT3500Equipment.FrontLoadingUnit.TapeLoadingServo.TapeLoadingPos.Position = frontFastMovePosition;
+                                if (VT3500Equipment.FrontLoadingUnit.TapeLoadingServo.TapeLoadingSlowPos != null)
+                                    VT3500Equipment.FrontLoadingUnit.TapeLoadingServo.TapeLoadingSlowPos.Position = frontFeedingPitch;
+                                if (VT3500Equipment.FrontLoadingUnit.TapeLoadingServo.TapeUnUseImarkPos != null)
+                                    VT3500Equipment.FrontLoadingUnit.TapeLoadingServo.TapeUnUseImarkPos.Position = frontFeedingPitch;
+                            }
                             //성형Time
                             VT3500Equipment.FirstPressModule.PressDelay = MoveJobInfo.MoldingTime;
                             //포장속도
